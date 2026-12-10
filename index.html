@@ -47,7 +47,7 @@
 
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-<title>ClipSync v1.9.4 - - - Kakao Fix</title>
+<title>ClipSync v1.9.5 - Auth-ready</title>
 <link rel="apple-touch-icon" sizes="180x180" href="https://apoco211.github.io/ClipSync/clipsync-icon-180.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="ClipSync">
@@ -153,6 +153,7 @@ body{ height:100%; height:100dvh; background:#f6f1eb; font-family: -apple-system
 #imgModal .close{ position:absolute; top:14px; right:14px; background:#fff; border:none; width:32px; height:32px; border-radius:50%; font-size:18px; font-weight:900; }
 </style>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js"></script>
 </head>
@@ -160,7 +161,7 @@ body{ height:100%; height:100dvh; background:#f6f1eb; font-family: -apple-system
 <div class="app">
   <div class="top-header">
     <h1>📋 ClipSync</h1>
-    <span class="badge">v1.9.4 - Photo Download &amp; Clip</span>
+    <span class="badge">v1.9.5 - Auth-ready</span>
   </div>
   <div class="room-bar" id="topBadge">📱 아이폰 - jeon-clipboard</div>
   <div class="status-bar" id="liveStatus">🟢 실시간 연결됨 - 메시지 0개</div>
@@ -717,8 +718,16 @@ function openImageViewer(url){
 }
 function closeImageViewer(){ document.getElementById('imgModal').style.display='none'; }
 
-function init(){
+async function init(){
   updateTop();
+  // [보안 2단계] Firebase 익명 로그인 — RTDB 규칙을 auth != null로 잠그기 위한 준비.
+  // 실패해도(제공업체가 꺼져 있어도) 앱은 지금처럼 무인증으로 계속 동작한다.
+  try{
+    if(!firebase.auth().currentUser){ await firebase.auth().signInAnonymously(); }
+    console.log('[auth] 익명 로그인 완료:', (firebase.auth().currentUser||{}).uid);
+  }catch(e){
+    console.warn('[auth] 익명 로그인 실패(무인증으로 계속):', e && (e.code || e.message));
+  }
   chatRef = db.ref('family/'+familyId+'/messages');
   readsRef = db.ref('family/'+familyId+'/reads');
   chatRef.on('value', snap=>{
