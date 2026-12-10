@@ -131,9 +131,10 @@ body{ height:100%; height:100dvh; background:#f6f1eb; font-family: -apple-system
 
 .input-wrap{ background:#fff; padding:6px calc(8px + env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) calc(8px + env(safe-area-inset-left)); border-top:1px solid #ddd; flex-shrink:0; }
 .send-label{ font-size:9px; font-weight:800; background:#000; color:#fff; display:inline-block; padding:2px 7px; border-radius:7px; margin-bottom:5px; }
-.input-row{ display:flex; gap:5px; align-items:center; }
-#chatInput{ flex:1; min-width:0; border:1.5px solid #000; border-radius:18px; padding:8px 12px; font-size:13px; outline:none; }
+.input-row{ display:flex; gap:5px; align-items:flex-end; }
+#chatInput{ flex:1; min-width:0; border:1.5px solid #000; border-radius:18px; padding:8px 12px; font-size:13px; line-height:1.38; font-family:inherit; color:#111; background:#fff; outline:none; resize:none; display:block; box-sizing:border-box; height:37px; max-height:132px; overflow-y:auto; -webkit-appearance:none; }
 #chatInput::placeholder{ color:#aaa; font-size:12px; }
+.msg-caption{ padding:6px 8px; font-size:12px; white-space:pre-wrap; word-break:break-word; overflow-wrap:anywhere; }
 .icon-btn{ width:38px; height:38px; border-radius:50%; border:1.5px solid #000; background:#000; color:#fff; font-size:13px; display:flex; align-items:center; justify-content:center; cursor:pointer; flex-shrink:0; }
 .icon-btn.white{ background:#fff; color:#000; }
 
@@ -174,7 +175,7 @@ body{ height:100%; height:100dvh; background:#f6f1eb; font-family: -apple-system
     <div class="input-wrap">
       <div class="send-label" id="sendBadge">📱 아이폰으로 전송</div>
       <div class="input-row">
-        <input id="chatInput" placeholder="아이폰 - 텍스트 붙여넣기..." onkeypress="if(event.key==='Enter')sendMsg()">
+        <textarea id="chatInput" rows="1" placeholder="아이폰 - 텍스트 붙여넣기..." onkeydown="handleChatKeydown(event)" oninput="autoGrowChat()"></textarea>
         <button class="icon-btn white" onclick="pasteFromClipboard()" title="붙여넣기">📋</button>
         <button class="icon-btn white" title="사진/동영상" onclick="document.getElementById('photoInput').click()">📷</button>
         <button class="icon-btn white" title="문서/PDF/파일" onclick="document.getElementById('fileInput').click()">📎</button>
@@ -344,11 +345,11 @@ function renderChat(force){
       const fIcon = (msg.origName||'').toLowerCase().indexOf('.pdf')>=0 ? '📕' : '📎';
       bubbleInner = '<div class="kakao-bubble" onclick="downloadFile(\''+safeKey+'\')" style="cursor:pointer;"><div style="display:flex;gap:8px;align-items:center;"><span style="font-size:22px;">'+fIcon+'</span><div style="min-width:0;"><div style="font-weight:800;font-size:12px;word-break:break-all;">'+fName+'</div><div style="font-size:10px;color:#666;">'+fSize+' · 탭해서 열기/저장</div></div></div></div>';
     } else if(msg.type==='video' && msg.videoUrl){
-      const cap = msg.content?'<div style="padding:6px 8px; font-size:12px;">'+esc+'</div>':'';
+      const cap = msg.content?'<div class="msg-caption">'+esc+'</div>':'';
       bubbleInner = '<div class="kakao-bubble has-image"><video src="'+msg.videoUrl+'" controls playsinline preload="metadata" style="display:block;width:100%;max-height:260px;background:#000;border-radius:10px;"></video>'+cap+'</div>';
     } else if(msg.type==='image' && msg.imageUrl){
       const safeUrl = msg.imageUrl.replace(/'/g,"\'");
-      const cap = msg.content?'<div style="padding:6px 8px; font-size:12px;">'+esc+'</div>':'';
+      const cap = msg.content?'<div class="msg-caption">'+esc+'</div>':'';
       bubbleInner = '<div class="kakao-bubble has-image" onclick="openImageViewer(\''+safeUrl+'\')"><img src="'+msg.imageUrl+'" loading="lazy">'+cap+'</div>';
     } else {
       bubbleInner = '<div class="kakao-bubble">'+esc+'</div>';
@@ -402,13 +403,34 @@ function deleteMsg(key){
   db.ref('family/'+familyId+'/messages/'+key).remove();
 }
 
+// 입력창: Enter = 전송, Shift+Enter = 줄바꿈 (한글 조합 중 Enter는 조합 확정이므로 전송하지 않음)
+function handleChatKeydown(e){
+  if(e.key!=='Enter') return;
+  if(e.isComposing || e.keyCode===229) return;
+  if(e.shiftKey) return;
+  e.preventDefault();
+  sendMsg();
+}
+
+// 입력창 높이를 내용에 맞춰 늘린다 (최대 132px)
+function autoGrowChat(){
+  const t=document.getElementById('chatInput');
+  if(!t) return;
+  t.style.height='auto';
+  const border = t.offsetHeight - t.clientHeight;
+  const h = Math.min(Math.max(t.scrollHeight + border, 38), 132);
+  t.style.height = h + 'px';
+}
+
 function sendMsg(){
   const inp=document.getElementById('chatInput');
-  const txt=inp.value.trim();
+  // 줄바꿈을 그대로 살려서 전송한다 (CRLF만 LF로 통일, 앞뒤 공백만 정리)
+  const txt=inp.value.replace(/\r\n?/g,'\n').trim();
   if(!txt) return;
   const msg = {author:cur, content:txt, created_at:new Date().toISOString(), type:'text'};
   db.ref('family/'+familyId+'/messages').push(msg);
   inp.value='';
+  autoGrowChat();
 }
 
 
@@ -572,12 +594,12 @@ async function pasteFromClipboard(){
       }
     }
     const txt = await navigator.clipboard.readText();
-    if(txt){ document.getElementById('chatInput').value=txt; showToast('붙여넣기 됨'); }
+    if(txt){ document.getElementById('chatInput').value=txt; autoGrowChat(); showToast('붙여넣기 됨'); }
     else showToast('클립보드 비어있음');
   }catch(e){
     try{
       const txt = await navigator.clipboard.readText();
-      if(txt){ document.getElementById('chatInput').value=txt; showToast('붙여넣기 됨'); return; }
+      if(txt){ document.getElementById('chatInput').value=txt; autoGrowChat(); showToast('붙여넣기 됨'); return; }
     }catch(e2){}
     showToast('클립보드 권한 없음');
   }
