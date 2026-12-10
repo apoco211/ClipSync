@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ClipSync-v1.9.5';
+const CACHE_NAME = 'ClipSync-v1.9.7';
 const urlsToCache = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png'];
 self.addEventListener('install', e => {
   self.skipWaiting();
